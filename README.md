@@ -1,5 +1,10 @@
 # tenter
 
+> **This repository is retired** and kept for reference only.
+> It is being renamed to `tenter-legacy`.
+> A new tenter, written from scratch, takes the name `github.com/Knatte18/tenter`.
+> The releases `v0.1.0` to `v0.17.0` stay available under the module path `github.com/Knatte18/tenter`.
+
 tenter runs a program on Linux so that it, and every process it starts, reaches only what you list:
 files, environment variables and network.
 
