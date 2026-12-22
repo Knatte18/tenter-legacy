@@ -233,7 +233,8 @@ Usage and start:
 Approval and layers:
 
 - a config directory that is not approved or whose approval cannot be read;
-- a change a [standing approval](config-directory.md#standing-approvals) passes that cannot be logged or recorded;
+- a change a [standing approval](config-directory.md#standing-approvals) passes that cannot be logged or recorded,
+  or a standing approval revoked or replaced since the start checked it;
 - an entry of the approval store whose record cannot be read, which every start reads for the standing approvals;
 - a standing config directory whose path cannot be resolved, such as one below a directory without search permission;
 - a layer enforced at the approval and missing now;

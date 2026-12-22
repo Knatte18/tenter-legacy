@@ -3,18 +3,7 @@
 // lym_agent_policy_linux_test.go runs a shell program under the lym-agent policy of testdata/lym-agent.
 // It runs in a hub-shaped fixture: a hub's worktrees, records and Bolt worktrees, account dirs, run dirs and sockets.
 // It checks that a session's working steps succeed.
-// It checks that a session reads the host's NuGet package cache and keeps its NuGet config and http-cache in its home.
-// It checks that a server a session starts on its own loopback answers a second process of the start,
-// and that the host's loopback stays out of reach.
-// It checks that a commit in the session's task worktree or records worktree fails, each branch unchanged.
 // It checks that each attempt past the policy fails with its layer's error, from starts nested in the session too.
-// It checks that a start of the policy nested in the session writes and runs a file in a temporary directory of its own.
-// It checks that a start creating a file an editor or direnv runs on its own ends with 125.
-// Such a start has the first missing element of that file's path renamed aside.
-// It checks that a session commits in the main checkouts of both repositories.
-// It checks that the session cannot change a git config, hook or linked worktree's admin file there.
-// It checks that a start creating a commondir there ends with 125.
-// It checks that a session cannot write Bolt's _tenter while that directory holds a standing approval.
 // It also holds the fixture, which the live Claude Code test under the policy runs in too.
 
 package cli

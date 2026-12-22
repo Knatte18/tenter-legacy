@@ -85,6 +85,47 @@ Credentials, budgets and restricting:
   such as the directory of a grant with `except`, whose reachable children it names by their access.
   The right to list such a directory reaches every directory beneath it too.
 
+## Building and watching a start
+
+Kernel checks:
+
+- `LandlockABI` asks the kernel for its Landlock ABI version, and `CheckKernel` refuses a kernel whose answer will not do.
+- `CheckLegacyTIOCSTI` refuses a kernel setting that lets a restricted program type into its caller's terminal.
+
+Grants and rules:
+
+- `LoadGrants` loads a grants file's grant list, and `GrantsOf` picks the grants of one kind.
+- `ExpandGrantPath` expands the opening `~` or placeholder of a path.
+- `ResolvePathGrants` resolves grants into paths on this machine,
+  and `RulesFromPathGrants` answers the Landlock rule of each.
+- `GrantAccess` answers the Landlock rights that access names grant together.
+
+The program's environment:
+
+- `KeptEnvironment` answers the entries of an environment whose names a policy keeps.
+- `ProgramEnvironment` builds the environment a program gets under a policy.
+
+The [git check](git-check.md):
+
+- `ResolveGitCheckTrees` resolves a policy's `git_check` entries into the trees to check.
+- `SnapshotGitPlaces` records the trees before the program runs, and `CheckGitPlaces` compares and renames aside after it.
+- `JudgeGitChange`, `WalkWatchedGitDirectory` and `JudgeGitPlaces` judge for a watcher, and rename nothing themselves.
+- `LocateGitRepository` finds the repository a directory lies in, without running git.
+- `ReadGitIndexGitlinks` reads the gitlink entries of an index.
+
+The [proxy](network.md#the-proxy):
+
+- `NewProxyServer` serves the proxy on a listener the caller holds.
+- `SystemProxyNetwork` answers the machine's own network for it, `NewEventWriter` the writer of its events,
+  and `NewProxyHostList` the hosts a tunnel may name.
+- `ListenProxyUnix` listens on the proxy's unix socket, and `ProxyUnixLockPath` answers the lock file beside it.
+- `DailyLockPath` answers the lock file beside a daily budget's state file.
+
+Opening a path without following links:
+
+- `OpenBeneath` opens a path under a root and follows no symbolic link on the way.
+- `OpenRegularBeneath` opens a regular file under a root for reading, in the same way.
+
 ## Mounting the command
 
 `cli.Command` answers a fresh `tenter` command, which a host mounts with Cobra's `AddCommand`,

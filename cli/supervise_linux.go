@@ -1,25 +1,8 @@
 //go:build linux
 
-// supervise_linux.go is the parent's side of a start.
-// It starts the confined child in new user, mount, network and PID namespaces.
-// A start that goes on without the namespaces layer keeps the child in the caller's own.
-// It hands the child the paths to keep writable when it makes every other mount read-only.
-// It also hands it the read-only paths and pins to mount, whether to mount a private /proc, and the checked policy.
-// It tells it whether to mount a private devpts instance, and which directories the read-only watch holds.
-// It hands it the plan of each private place, and adds each place's Landlock rule to the policy it hands.
-// It then forwards signals to the child, follows the child's reports and exits as the child ends.
-// While the child runs, the death of tenter's own parent counts as a SIGTERM to tenter.
-// Under network.access proxy it serves the proxy meanwhile.
-// Before the child starts it records the git places of the grants file's git_check trees.
-// It ends the start when a host process replaces a read-only path or pin.
-// It also ends it when a forbidden path appears.
-// It ends it through a pidfd of the child that reaches the program's group without the namespaces layer too.
-// Under a git_check entry it starts the child in a cgroup of the start's own, below tenter's own cgroup.
-// It ends that start through the cgroup's kill.
-// It times that start's termination grace itself, and kills the cgroup once the grace passes.
-// It starts the git check's watcher before the child, and a finding during the start ends it.
-// Once the start has ended it kills the cgroup and waits for the watcher.
-// It then renames aside each forbidden path that exists, then what the git check finds changed.
+// supervise_linux.go is the parent's side of a start, outside the confinement.
+// It starts the confined child, relays signals and the terminal to it, and ends the start when a watch demands it.
+// Once the start has ended it runs the checks that rename aside what the program planted.
 
 package cli
 
@@ -627,39 +610,11 @@ func startConfined(
 	return superviseChild(spec, start, mounts, proxy, steps, at)
 }
 
-// superviseChild starts the running binary again as the confined child, through steps' start, and hands it spec.
-// Before the start it records the git places of start's git_check trees.
-// It arms a watch on each path the git check judges.
-// A record that fails, and a watch refused at an inotify limit, answer exitRefused.
-// It then watches the directories of start's read-only mounts and pins, and those of its watched forbidden paths.
-// A watch the kernel refuses answers exitRefused.
-// So does a change made to those paths between their resolution and the watch, before any child starts.
-// It hands the child the watched directories in mounts.
-// A refusal before the child starts renames aside each of start's forbidden paths that exists, with a line for each.
-// With a git_check tree it creates the start's cgroup below start's cgroup parent, in which the child starts.
-// A cgroup that cannot be created answers exitRefused.
-// It then starts the git check's watcher through steps before the child, handing it the record and the cgroup.
-// A watcher that fails to start answers exitRefused.
-// It then registers the start in start's registration directory, before the child starts.
-// A registration that fails ends the watcher, removes the cgroup and answers exitRefused.
-// The registration's lock is held through the check after the start.
-// The registration is then removed, unless the start is unsettled, in which case the file stays.
-// Once the start has ended, however it ended, it kills the cgroup and waits up to cgroup.KillWait for it to empty.
-// A cgroup still holding a process then leaves the start unsettled with a line, and stays.
-// It then has the watcher stop and receives its last reports, waiting for it as gitWatcher.finish does.
-// Once the watcher has ended, an emptied cgroup is removed.
-// It then renames aside each of start's forbidden paths that exists.
-// It then checks the git_check trees against their record, renaming aside what the program wrote or changed.
-// The record is the latest one the watcher handed, else the snapshot.
-// The check passes over a path at or below a name the watcher renamed to, and each path its re-record passed over.
-// A path renamed aside, a watcher line or the cgroup's line makes the answer exitRefused.
-// So does a path it cannot check or rename.
-// The lines run: the forbidden paths', the cgroup's and the watcher's.
-// The git check's lines for the watcher's findings follow, and then its own.
-// The last of them is the error it answers, and the others are printed at at.
-// Otherwise it answers as superviseWatchedChild does.
-// With proxy, it writes the start event once the start is registered, before the child starts.
-// It writes the end event, with the status it answers, once every check after the start has settled that status.
+// superviseChild runs the confined child with spec from the first watch on start's paths to the last check after its end.
+// It answers the exit status tenter takes, and the error whose line is still to be printed.
+// Any finding of the checks after the start makes the status exitRefused, whatever the program's own.
+// Of several lines it prints all but the last at at, and answers the last as its error.
+// With proxy, it records the start's first and last event, the last with the status it answers.
 func superviseChild(
 	spec childSpec, start preparedStart, mounts mountPlan, proxy *proxyPlan, steps confinement, at mountPoint,
 ) (status int, err error) {
@@ -777,30 +732,17 @@ func superviseChild(
 	return exitRefused, lines[len(lines)-1]
 }
 
-// superviseWatchedChild starts the running binary again as the confined child under watch, and hands it spec.
-// The child's command line reaches its role through at's path.
-// It hands the child mounts, the plan of the start's pins and mounts, to make before the child restricts itself.
-// With proxy, it receives the proxy's listener from the child.
-// It serves the listener through steps' proxy network until the child exits.
-// Once the program has started, it forwards each forwarded signal to the child until the child exits.
-// While the child runs, the death of tenter's own parent counts as a SIGTERM to tenter, which it forwards too.
-// Unless mounts is without namespaces the child starts in new ones and dies by SIGKILL with tenter;
-// without, it leads a process group and gets SIGTERM when tenter dies, so it can end the program's group.
-// With group, the child starts inside that cgroup through clone3, and every end of the start kills the cgroup.
-// tenter then times the termination grace from the first ending signal it relays, and kills the cgroup once it passes.
-// A refused start answers exitRefused.
-// With group its line names the cgroup and the way forward.
-// Otherwise, with namespaces, its line names the settings by which the kernel or a security module refuses them.
-// A failure the child reports answers the status the child chose, with the child's line.
-// A host process that replaces a read-only path or pin ends the start and answers exitRefused, naming the path.
-// So does a forbidden path that appears, naming the path and the entries that forbid it.
-// Without group it ends the start through a pidfd of the child, which it opens once the child has started.
-// A pidfd that cannot be opened kills the child and answers exitRefused with the open's line, as no refused namespace.
-// The watcher's channel closing before the child exits ends the start, and the watcher's reports are kept on it.
-// Once the proxy serves, an event it cannot write ends the start, the start event included.
-// After the proxy has stopped, the start then answers exitRefused with that write's line;
-// the error the start would answer otherwise is printed at at first.
-// Otherwise it answers the child's exit status, or 128 plus the number of the signal that ended the child.
+// superviseWatchedChild starts the confined child with spec and mounts, and supervises it until it exits.
+// watch ends the start on what it finds, and so does watcher, which is nil without a git_check tree.
+// With group, nil without a git_check tree too, the child is born in that cgroup, and every end of the start kills it.
+// With proxy, which may be nil, it serves the proxy while the child runs.
+// A proxy event that cannot be written ends the start.
+// It answers the child's exit status, or 128 plus the number of the signal that ended the child.
+// A start tenter refuses, or ends on an error of watch or a lost proxy event, answers exitRefused.
+// A failure the child reports answers the status the child chose.
+// Each of these comes with the error whose line is still to be printed.
+// A start ended by watcher or by the termination grace answers as the child ended, with no error of its own;
+// what watcher reported stays on it for the caller to answer for.
 func superviseWatchedChild(
 	spec childSpec, watch *replaceWatch, watcher *gitWatcher, group *startCgroup, mounts mountPlan, proxy *proxyPlan,
 	steps confinement, at mountPoint,
@@ -1114,31 +1056,13 @@ func holdsTerminalWithNoProcess() bool {
 	return err == nil && group > 0 && errors.Is(syscall.Kill(-group, 0), syscall.ESRCH)
 }
 
-// relayUntilChildExits forwards each signal on signals to child and acts on each report on reports.
-// It holds the signals that arrive before the program starts, and forwards them once it has.
-// It takes parentDeathSignal as SIGTERM when tenter's parent has died, and drops it otherwise.
-// It returns once the child has exited and its reports have ended.
-// When foreground holds, a SIGCONT of the stopped program gives it the foreground only when tenter holds it.
-// Any other SIGCONT leaves the foreground where it was.
-// A SIGCONT that leaves the program without the foreground reaches the child as continueInBackgroundSignal.
-// A stop report, when foreground holds, stops tenter with the program.
-// It first takes the terminal's foreground back when the program was last continued with it.
-// A failure report makes its status and line the answer.
-// An error of watch ends the start through ending.
-// That error is a host replace of a read-only path or pin, or a forbidden path appearing.
-// Under ending's grace it ends the start through ending once that grace has passed after the first ending signal relayed.
-// Without namespaces or a cgroup, ending's end reaches the program's group, where a kill of child would reach it alone.
-// When foreground holds, the child relays endStart's SIGCONT as a continue that hands the group the terminal.
-// So once the child has exited, the relay takes the terminal's foreground back if its foreground group has no process.
-// That error, with exitRefused, is then the answer, over a failure report and the child's exit status.
-// So is the error of a replace made before the child's end that arrives only after it.
-// It keeps each report of watcher, unless nil, on it.
-// A report ends the start the watcher itself ends, which counts as an end through ending for the foreground above.
-// The first report also has tenter end the start through ending, since the watcher's own kill may have failed.
-// The watcher's channel closing before tenter has told it to stop ends the start through ending.
-// It then keeps the stopped-watch line.
-// eventsLost closing, as the proxy's events fail, ends the start through ending; the caller answers for that end.
-// Otherwise it answers the child's exit status, or 128 plus the number of the signal that ended the child.
+// relayUntilChildExits relays signals to child and acts on its reports until child has exited and its reports have ended.
+// foreground tells whether tenter held the terminal's foreground at the start, which the program's group then takes.
+// It ends the start through ending on an error of watch and on a finding or the loss of watcher, which may be nil.
+// It does so too on eventsLost closing, and once a grace that ending times has passed.
+// It keeps the reports of watcher on it, and leaves it to the caller to answer for them and for eventsLost.
+// An error of watch is the answer, with exitRefused, over a failure the child reported, and that over its exit status.
+// The exit status is the child's own, or 128 plus the number of the signal that ended it.
 func relayUntilChildExits(
 	child *os.Process, ending startEnding, foreground bool, reports <-chan string, signals <-chan os.Signal,
 	watch *replaceWatch, watcher *gitWatcher, eventsLost <-chan struct{}, exited <-chan childExit,
@@ -1273,6 +1197,8 @@ func relayUntilChildExits(
 			drained = true
 		}
 	}
+	// Without namespaces, ending the start continues the child, which hands the program's group the terminal.
+	// The group is dead by now, and would leave the terminal with no foreground process.
 	if programInForeground || (foreground && startEnded && holdsTerminalWithNoProcess()) {
 		takeTerminalForeground()
 	}

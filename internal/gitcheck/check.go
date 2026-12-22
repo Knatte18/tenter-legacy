@@ -71,40 +71,18 @@ type checker struct {
 	failures   []Finding
 }
 
-// Check walks record's trees again, compares them with record, and then renames aside what changed through rename.
-// rename gets the path of the candidate's entry's tree beside each path it renames.
+// Check walks record's trees again and renames aside, through rename, what the program could have planted since.
+// That is, where the start can write it, each new or changed git place and redirect path.
+// So is each link that leads where the watch cannot see, and each new or retargeted link on the way to a recorded path.
+// So is a tree's root that has become a link.
+// So is the git place a new gitlink entry leads to, or the index where that place cannot be renamed.
+// So is each directory or index the check can no longer read, a tree's root excepted.
+// An index that merely changed is left alone, and so is a redirect path that vanished.
+// It renames nothing before every comparison is done.
 // handed holds the new names of paths renamed during the start.
-// A candidate at or below one of them is passed over, except the HEAD directly inside a renamed .git directory.
-// A place the start can write that is new, or whose identity changed, is renamed by its .git entry or its HEAD.
-// So is every place below a recorded directory whose device and inode changed.
-// A redirect path of a recorded git directory that appeared or changed is renamed alone; one that vanished is not.
-// The check lists each recorded git directory's hooks and core.hooksPath directories again.
-// It parses its config files again too, passing over one it can no longer parse.
-// Includes that name more than 10000 files or hold more than 64 MiB are a finding that renames nothing.
-// The paths found up to that bound are still judged.
-// A path they now name that the snapshot lacks counts as appeared where the start can write it.
-// The directories above a path named only by a config read now are not judged:
-// the snapshot did not record them, so a link there may predate the start.
-// A place found only now contributes no redirect path.
-// The check cannot read a directory it cannot list, or one in which it cannot lstat a listed name.
-// Such a directory below a tree's root is renamed where the start can write it.
-// A symbolic link in a walked directory that leads where the watch cannot see, as the snapshot refuses, is renamed too.
-// That holds only where the start can write the link.
-// A tree's root the check cannot read is a finding that renames nothing.
-// A hook directory it cannot list is renamed where the start can write it, and is a finding otherwise.
-// Above a recorded place or a redirect path, a new symbolic link is renamed where the start can write it.
-// So is a link there whose target changed.
-// Nothing below such a link is judged.
-// A tree whose root is now a link the start can write has the link renamed.
-// A root that is otherwise no directory is a finding that renames nothing.
-// It reads again the index of each git directory that is a place's own.
-// An index it cannot read, as the snapshot refuses one, is renamed where the start can write it, the cause beside it.
-// A gitlink entry the snapshot lacks whose path in the place's work tree holds a git place has that place renamed.
-// Where the start cannot write the place or its rename fails, the index is renamed where the start can write it.
-// Its finding names every such entry the index gained, with each entry's place.
-// A path below another path renamed aside goes with it.
-// Renaming a .git directory also renames the HEAD inside it aside, with a finding of its own.
-// The findings follow the order of their paths; a path that cannot be read or renamed is a finding that renames nothing.
+// It passes over a path at or below one of them, except the HEAD directly inside a renamed .git directory.
+// The findings of renames follow the order of their paths, ahead of those for what could not be judged.
+// A path the check cannot judge or rename is a finding that renames nothing.
 func Check(record *Record, handed []string, rename Rename) []Finding {
 	return record.judgeAll().renameAside(handed, rename)
 }
@@ -399,6 +377,7 @@ func (c *checker) judgeRedirectPaths(gitDir gitDirectory) {
 		c.fail(gitDir.entry, filepath.Join(gitDir.path, "config"), err)
 	}
 	for _, path := range named.files {
+		// The snapshot recorded no directory above a path only today's config names, so a link there may predate the start.
 		if _, held := above[path]; !held {
 			above[path] = false
 		}

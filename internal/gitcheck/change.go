@@ -56,23 +56,11 @@ func (judgment Judgment) Rename(rename Rename) []Finding {
 	return judgment.checker.renameAndHand(rename)
 }
 
-// JudgeChange judges change against record as Check judges the tree after the start, and renames nothing.
-// It judges every role the change's watch holds, each under that role's own path, and changes record's table of watches.
-// It answers the judgment, whose Rename renames what it found.
-// The directories are those the caller is to walk with WalkWatched.
-// In a walked directory it judges a place the name makes or changes, and answers a directory that appeared for walking.
-// It judges a symbolic link that appeared there as Check does.
-// So a new or retargeted link that leads out of the watch's sight is a finding.
-// A bare layout counts once any of HEAD, objects, refs or commondir completes it.
-// In a git directory it judges the names of its redirect set, and in a hook directory every name.
-// In a place's own git directory it judges the index name, and a written index, as Check judges the index.
-// A recorded redirect path that appeared or changed is a finding, and one that vanished is none.
-// A written recorded file is judged by its identity.
-// A name that puts a new file at a recorded file's path watches that file for writes again.
-// A directory above a recorded path turned into a symbolic link is a finding, the link renamed.
-// One replaced by another directory is answered for walking.
-// A directory that vanished drops the roles of every watch at or below its path.
+// JudgeChange judges change, one event on a watch of record, by the rules of the check after the start.
+// It renames nothing: the judgment it answers renames what it found once the caller asks.
+// The directories it answers beside the judgment appeared unwatched, and the caller is to walk each with WalkWatched.
 // A name that an earlier rename of the record made is not judged again.
+// It updates record's table of watches, arming new ones through addWatch.
 func JudgeChange(record *Record, change Change, addWatch AddWatch) (Judgment, []string) {
 	c := newChecker(record)
 	var walks []string

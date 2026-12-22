@@ -221,25 +221,8 @@ func ExpandEnvSet(env EnvPolicy, places GrantPlaces) EnvPolicy {
 	return env
 }
 
-// CheckNetwork refuses a network section whose access is neither none nor proxy.
-// It refuses one whose local_tcp is neither deny nor allow.
-// It refuses a proxy section under access none, and access proxy without one.
-// It refuses a proxy section without a port or an events path, and a port outside 1 to 65535.
-// It refuses an events path that is neither absolute nor opens with `~`.
-// It refuses an untrusted section whose mode is neither log nor enforce, a malformed host entry and a negative budget.
-// It refuses daily_bytes without a daily section, a daily section without daily_bytes,
-// and a daily section without a key or a state path that is absolute or opens with `~`.
-// It refuses a unix_socket path that is neither absolute nor opens with `~`.
-// It refuses a trusted route whose name is not letters, digits, `.`, `_` and `-`.
-// It refuses a route without an upstream host name or an allow pattern.
-// It refuses one without a credential header and file, unless it sets authorization_tokens and no credential at all.
-// It refuses a credential file that is neither absolute nor opens with `~` or a placeholder declared declares.
-// It refuses a malformed credential field path, and a credential scheme without a field or that is no HTTP token.
-// It refuses a route holding a header name that is no HTTP token, or a malformed allow pattern or body selector.
-// It refuses authorization_tokens on a route that does not forward the program's own Authorization,
-// and a token entry with a malformed field path.
-// It refuses one without a file that is absolute or opens with `~` or a placeholder declared declares.
-// It refuses two trusted routes naming one upstream in a proxy section that sets unix_socket.
+// CheckNetwork refuses a network section with a missing, malformed or contradictory value, its proxy section included.
+// A credential or token file's path may open with a placeholder declared declares.
 // An empty value counts as a key the section does not set.
 // The refusal reads as a predicate on the section's file, such as `sets no network.access; must be one of [none proxy]`.
 func CheckNetwork(network NetworkPolicy, declared map[string]Placeholder) error {

@@ -23,7 +23,8 @@ const initVerb = "init"
 // defaultTemplate names the template init writes when --template names none.
 const defaultTemplate = "minimal"
 
-// runInit writes template's bytes, unchanged, as the grants file of the working directory's config directory.
+// runInit writes template's bytes, unchanged, as the grants file of the start's config directory.
+// That is the directory TENTER_CONFIG_DIR names, else the one of the working directory's start root.
 // template is the name of a template the binary carries, or a path holding `/` to a file.
 // It creates the config directory where it is missing.
 // It refuses, writing nothing, an unknown template, a template that does not load as a grants file,

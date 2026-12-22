@@ -572,6 +572,7 @@ whose first argument names the probe it runs.
 | File | Covers | Needs a restriction |
 | --- | --- | --- |
 | `tenter/tenter_test.go` | `Version` is a semantic version without a leading `v`. | no |
+| `tenter/comment_length_test.go` | No comment block in the module's Go files, tests included, is longer than `maxCommentLines`. | no |
 | `tenter/facade_test.go` | Names every export of the public package, so a dropped export fails the build. | no |
 | `internal/landlock/kernel_test.go` | `CheckKernel` and `CheckLegacyTIOCSTI` judging the kernel's answers. | no |
 | `internal/landlock/restrict_linux_test.go` | A descriptor inherited without close-on-exec is closed by `Restrict`. The probe call killing a restricted process, with Landlock or without, and answering `EINVAL` outside. `io_uring_setup` answering `ENOSYS` under a filter that refuses it, and the kernel's own answer under one that does not. A `Listed` rule on a missing path, a link, a path through a linked parent, a file turned directory or another file granting nothing, a `NoLinks` rule through a linked parent or of the other kind failing the restriction, and a rule that follows links granting its target. | yes |

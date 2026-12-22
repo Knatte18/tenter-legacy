@@ -162,22 +162,13 @@ func checkReadOnlyPath(entry ReadOnlyPath, declared map[string]Placeholder) erro
 }
 
 // ResolveReadOnlyPaths resolves entries on this machine against resolved, the resolved grants of the same file.
-// It takes entries in the order of their names, with places for the `~` of a path.
+// It takes entries in the order of their names, with places for the `~` or placeholder a path opens with.
 // A path whose last element holds a `*` stands for every path it matches; a name created later is not covered.
-// A path that matches no existing path refuses under MissingRefuse, and is skipped under MissingSkip.
-// Under MissingForbid such a path yields its element, which entries sharing it share.
-// An entry of ReadOnlyTypeFile whose existing path is no regular file yields no mount, and the path in SkippedByType.
-// The mount sits on the path with every symbolic link resolved.
-// It refuses a path that passes through a link lying in a directory a write or socket grant covers.
-// The program could replace or remove that link and leave the mount on its old target, or the element on another path.
-// A path missing under MissingRefuse or MissingSkip is not checked for such a link.
-// Each directory above a mount that lies in a directory a write grant covers is a pin.
-// So is a forbidden element's nearest existing ancestor, and each directory above it lying in such a directory.
-// A directory a write grant covers is the grant's resolved path, or lies beneath it, with its own links resolved.
-// readable holds the paths a start reads beside its grants, every link resolved.
-// A forbidden element in the tmpfs of a place of private, beneath no bind of it, is dropped.
-// It yields no element and no pin, since a name made there never reaches the host.
-// The binds are the grants, the read-only mounts and the paths of readable.
+// It refuses a path that matches nothing under MissingRefuse.
+// It refuses one that passes through a link lying in a directory a write or socket grant covers:
+// the program could replace that link and leave the mount on its old target, or the forbidden element on another path.
+// private are the start's private places, and readable the paths it reads beside its grants, every link resolved.
+// It drops a forbidden element that would appear only in a private place's tmpfs, since it never reaches the host.
 func ResolveReadOnlyPaths(
 	entries map[string]ReadOnlyPath, places GrantPlaces, resolved []PathGrant, private []PrivatePlace, readable []string,
 ) (ReadOnlyPlan, error) {

@@ -103,37 +103,16 @@ func (found place) target() string {
 	return found.path
 }
 
-// Snapshot walks trees, in their order, and records them for Check.
+// Snapshot records the git places and redirect paths of trees that the start can write, before its program runs.
 // resolved and mounts are the start's resolved grants and read-only mounts, by which it tells what the start can write.
-// It records a place or redirect path only where the start can write it, judging a bare layout by its HEAD.
-// It follows every place's pointers to git directories, those through a path it does not record included.
-// It parses each git directory's config files, whether or not the start can write them, and follows the paths they name.
-// A place or git directory found under several trees is recorded once, under the first tree that holds it.
-// It cannot read a directory it cannot list, or one in which it cannot lstat a listed name.
-// Such a directory below a tree's root is not walked.
-// It refuses one where the start can write it or a write grant lies at or below it, since the watch cannot see below it.
-// It refuses a symbolic link in a walked directory, a .git excepted, that leads where the watch cannot see.
-// Such a target lies outside every tree, under a .git or inside a directory renamed aside.
-// The start can write it there, or a write grant lies at or below it.
-// The target is resolved as far as it exists, so a dangling link is judged by where it would lead.
-// Each such refusal is a line of its own.
-// It fails at a tree's root it cannot read, at the first path it cannot read and at a config file it cannot parse.
-// It also fails at a config file larger than 16 MiB and at a `~<user>/` path naming an unknown user.
-// So does an include chain that loops or is more than 10 includes deep.
-// So do one git directory's includes that name more than 10000 files or hold more than 64 MiB.
-// Each failure names the tree's entry.
-// It reads the index of each git directory that is a place's own, and records its gitlink entries by path.
-// It refuses an index holding the split-index or sparse-index extension, and one of a version other than 2, 3 or 4.
-// It also refuses one larger than 256 MiB and one it cannot parse, with a line naming the file and the way forward.
-// addWatch, where not nil, arms the watches that judge each change from here on.
-// Each is armed before what it covers is listed or read.
-// The watches cover a walked directory and a git directory with its commondir, config and config.worktree.
-// They cover its hook directories, a recorded .git file, redirect file and index.
-// They also cover the directories above a path outside the walked directories.
-// A directory it refuses for lack of read permission is one the walk cannot read.
-// A path it reports gone or no longer a directory is passed over.
-// Any other failure of addWatch stops the snapshot and is answered as it is, without the tree's entry.
-// So does a refusal for lack of read permission outside the walked directories.
+// It refuses a tree in which the program could plant what neither the watch nor the later check would see.
+// It also refuses one whose config or index it cannot read.
+// Each refusal names the tree's entry.
+// addWatch, where not nil, arms a watch on each path a later change is judged on.
+// Each is armed before what it covers is listed or read, so no change falls between the two.
+// A failure of addWatch stops the snapshot and is answered as it is.
+// One for lack of read permission on anything but a walked directory is answered as a refusal naming the entry instead.
+// A path gone and a walked directory that cannot be read are no such failure.
 func Snapshot(
 	trees []grants.GitCheckTree, resolved []grants.PathGrant, mounts []grants.ReadOnlyMount, addWatch AddWatch,
 ) (*Record, error) {

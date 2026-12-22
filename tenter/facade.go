@@ -218,8 +218,11 @@ type EventWriter = proxy.EventWriter
 // Contract is a ruleset stated as what a process restricted by it may do, for a reader who knows no Landlock.
 type Contract = contract.Contract
 
-// InsideContract lists each path a ruleset grants once among Read, Execute and Write, under the widest it allows.
+// InsideContract lists each path a ruleset grants among Read, Execute and Write, by what the process may do with it.
+// A path it may write and execute lands in Write and in Execute.
+// A path it may read, but neither write nor execute, lands in Read.
 // A path the process may make sockets in without write lands in Sockets as well, or alone when it allows none of those.
+// A path the process may make ioctl calls on as a device lands in Ioctl as well.
 // A directory the process may list and nothing more lands in List.
 // The right to list it reaches every directory beneath it too.
 // Each path granted below such a directory lands by its own access.
@@ -380,14 +383,11 @@ func LoadPolicy(path string) (Policy, error) {
 }
 
 // ParsePolicy answers the checked policy of data, the content of the grants file at path, which names it in a refusal.
-// It refuses data that is not valid YAML, and data holding more than one YAML document.
-// It refuses an unknown key at any level, a key of a network section this tenter does not serve included.
-// It refuses a `${` anywhere but at the opening of a path of a grant, read-only path, git_check entry or token file.
-// It refuses one in a key too, and a placeholder declaration that is not valid.
-// It refuses a file that holds no grant, and a grant that is not valid, naming the grant.
-// It refuses a read-only path or a git_check entry that is not valid, naming the entry.
-// It refuses a file without an env or a network section, and a section CheckEnv or CheckNetwork refuses.
-// It refuses a network.proxy.untrusted.hosts key with no value.
+// It refuses data that is not one valid YAML document, an unknown key at any level and a value a key does not take.
+// It refuses a file without a grant, an env section or a network section.
+// A refusal of a grant, a read-only path or a git_check entry names it, and one of the YAML decoder carries its text.
+// It checks the content alone: whether a path exists on this machine shows only once it is resolved.
+// docs/grants-file.md lists the refusals.
 func ParsePolicy(path string, data []byte) (Policy, error) {
 	return grants.ParsePolicy(path, data)
 }
@@ -454,23 +454,8 @@ func CheckEnv(env EnvPolicy) error {
 	return grants.CheckEnv(env)
 }
 
-// CheckNetwork refuses a network section whose access is neither none nor proxy.
-// It refuses one whose local_tcp is neither deny nor allow.
-// It refuses a proxy section under access none, and access proxy without one.
-// It refuses a proxy section without a port or an events path, and a port outside 1 to 65535.
-// It refuses an events path that is neither absolute nor opens with `~`.
-// It refuses an untrusted section whose mode is neither log nor enforce, and a negative budget.
-// It refuses daily_bytes without a daily section, a daily section without daily_bytes,
-// and a daily section without a key or a state path that is absolute or opens with `~`.
-// It refuses a unix_socket path that is neither absolute nor opens with `~`.
-// It refuses a trusted route whose name is not letters, digits, `.`, `_` and `-`.
-// It refuses a route without an upstream host name or an allow pattern.
-// It refuses one without a credential header and file, unless it sets authorization_tokens and no credential at all.
-// It refuses a route holding a header name that is no HTTP token, or a malformed allow pattern or body selector.
-// It refuses authorization_tokens on a route that does not forward the program's own Authorization,
-// and a token entry with a malformed field path.
-// It refuses one without a file that is absolute or opens with `~` or a placeholder declared declares.
-// It refuses two trusted routes naming one upstream in a proxy section that sets unix_socket.
+// CheckNetwork refuses a network section with a missing, malformed or contradictory value, its proxy section included.
+// A credential or token file's path may open with a placeholder declared declares.
 // An empty value counts as a key the section does not set.
 // The refusal reads as a predicate on the section's file, such as `sets no network.access; must be one of [none proxy]`.
 func CheckNetwork(network NetworkPolicy, declared map[string]Placeholder) error {
@@ -538,14 +523,11 @@ func CheckProtectedFilesUnderReadOnlyPaths(resolved []PathGrant, files []Protect
 }
 
 // ResolveReadOnlyPaths resolves a policy's read-only paths on this machine against resolved, its resolved grants.
-// It takes the entries in the order of their names, with places for the `~` of a path.
+// It takes the entries in the order of their names, with places for the `~` or placeholder a path opens with.
 // A path whose last element holds a `*` stands for every path it matches; a name created later is not covered.
-// A path that matches no existing path refuses under MissingRefuse, and is skipped under MissingSkip.
-// Under MissingForbid it yields its element, which entries sharing it share, and the element's nearest ancestor is a pin.
-// An entry of ReadOnlyTypeFile whose existing path is no regular file yields nothing.
-// The mount sits on the path with every symbolic link resolved.
-// It refuses a path that passes through a link lying in a directory a write or socket grant covers.
-// A directory above a mount or above a forbidden element's ancestor is a pin where a write grant covers its parent.
+// It refuses a path that matches nothing under MissingRefuse.
+// It refuses one that passes through a link lying in a directory a write or socket grant covers.
+// It takes no private place into account.
 func ResolveReadOnlyPaths(readOnly map[string]ReadOnlyPath, places GrantPlaces, resolved []PathGrant) (ReadOnlyPlan, error) {
 	return grants.ResolveReadOnlyPaths(readOnly, places, resolved, nil, nil)
 }
@@ -559,26 +541,16 @@ func ResolveGitCheckTrees(entries map[string]GitCheckEntry, places GrantPlaces, 
 	return grants.ResolveGitCheckTrees(entries, places, resolved)
 }
 
-// SnapshotGitPlaces walks trees before a start's program starts and records their git places.
-// It records each .git entry and bare layout, the git directories they name and each one's redirect paths.
-// resolved and mounts are the start's resolved grants and read-only mounts.
-// It records a path only where the start can write it.
-// It fails at a tree's root it cannot read, a path it cannot read and a config file it cannot parse.
-// It also fails at a config file larger than 16 MiB and a `~<user>/` path naming an unknown user.
-// So does an include chain that loops or is more than 10 includes deep.
-// So do one git directory's includes that name more than 10000 files or hold more than 64 MiB.
-// Each failure names the entry.
-// A directory below a tree's root that it cannot read is not walked.
-// It refuses one where the start can write it or a write grant lies at or below it, since the watch cannot see below it.
-// It refuses a link whose target the start can write outside every tree.
-// So does it refuse one whose writable target lies under a .git or inside a directory renamed aside.
-// Each such refusal is a line of its own.
-// It records the gitlink entries of the index of each git directory that is a place's own.
-// It refuses an index holding the split-index or sparse-index extension, and one of a version other than 2, 3 or 4.
-// It refuses one larger than 256 MiB and one it cannot parse too, in a line naming the file and the way forward.
-// A non-nil addWatch arms a watch on each path the watch judges, each before it lists or reads what the watch covers.
-// A failure of addWatch stops the snapshot and is answered as addWatch gave it.
-// A path gone or no longer a directory, or a directory it cannot read below a tree, is no such failure.
+// SnapshotGitPlaces records the git places and redirect paths of trees that the start can write, before its program runs.
+// resolved and mounts are the start's resolved grants and read-only mounts, by which it tells what the start can write.
+// It refuses a tree in which the program could plant what neither the watch nor the later check would see.
+// It also refuses one whose config or index it cannot read.
+// Each refusal names the tree's entry.
+// addWatch, where not nil, arms a watch on each path a later change is judged on.
+// Each is armed before what it covers is listed or read, so no change falls between the two.
+// A failure of addWatch stops the snapshot and is answered as it is.
+// One for lack of read permission on anything but a walked directory is answered as a refusal naming the entry instead.
+// A path gone and a walked directory that cannot be read are no such failure.
 // The record encodes to bytes with its MarshalBinary and UnmarshalBinary methods.
 func SnapshotGitPlaces(
 	trees []GitCheckTree, resolved []PathGrant, mounts []ReadOnlyMount, addWatch GitAddWatch,
@@ -586,17 +558,20 @@ func SnapshotGitPlaces(
 	return gitcheck.Snapshot(trees, resolved, mounts, addWatch)
 }
 
-// CheckGitPlaces walks record's trees again once the start has ended and compares them with record.
-// It then renames aside, through rename, each place and redirect path the start can write that is new or changed.
+// CheckGitPlaces walks record's trees again and renames aside, through rename, what the program could have planted since.
+// That is, where the start can write it, each new or changed git place and redirect path.
+// So is each link that leads where the watch cannot see, and each new or retargeted link on the way to a recorded path.
+// So is a tree's root that has become a link.
+// So is the git place a new gitlink entry leads to, or the index where that place cannot be renamed.
+// So is each directory or index the check can no longer read, a tree's root excepted.
+// An index that merely changed is left alone, and so is a redirect path that vanished.
+// It renames nothing before every comparison is done.
+// handed holds the new names of paths renamed during the start.
+// It passes over a path at or below one of them, except the HEAD directly inside a renamed .git directory.
+// The findings of renames follow the order of their paths, ahead of those for what could not be judged.
+// A path the check cannot judge or rename is a finding that renames nothing.
 // It passes rename the path of the entry's tree beside each path it renames.
-// handed holds the new names of paths renamed during the start; the check passes over a path at or below one.
-// A directory below a tree's root that it cannot read is renamed where the start can write it.
-// So is a link the start can write that leads where the snapshot refuses one.
-// An index it cannot read is renamed, and so is a git place a gitlink entry the index gained leads to.
-// Where that place cannot be renamed, the index is renamed in its place.
-// A hook directory it cannot list is renamed where the start can write it.
-// Includes past the snapshot's bounds on their number and size are a finding that renames nothing.
-// It answers a finding for each path renamed, and for each it could not read or rename.
+// docs/git-check.md specifies what is renamed.
 func CheckGitPlaces(record *GitRecord, handed []string, rename GitRename) []GitFinding {
 	return gitcheck.Check(record, handed, rename)
 }
@@ -754,22 +729,10 @@ func GrantAccess(names []string) uint64 {
 
 // ContractOf answers the contract of the Landlock rules rules, which keeps their order, under the network policy network.
 // placeholders are the grants file's declared placeholders, which a token file's path may open with.
-// A rule that grants write lands in Write and one that grants execute in Execute, a rule that grants both in each.
-// A rule that grants neither and reads a file lands in Read.
-// A directory rule that grants listing and none of those lands in List.
-// A rule that grants making sockets without write lands in Sockets as well.
-// A rule that grants device ioctl lands in Ioctl, and one that grants connecting in Connect.
-// The network reach follows network's access and local_tcp;
-// under access proxy it names the ports a tunnel may reach and the hosts of the trusted routes.
-// It holds only for a program `tenter run` starts with every layer enforced;
-// a process that Restrict or RestrictWithTCPFence restricts gets no network namespace of its own.
-// Without the namespaces layer the program runs on the host's network, and UDP to the host and the internet is open.
-// Under access proxy its TCP connects then reach the proxy's port on any address,
-// and a policy with local_tcp allow refuses such a start.
-// Inside, Connect, the TCP clauses of Network and Signals hold only while the landlock layer is enforced.
-// It reads the rules alone, so a path under a read-only path of a start shows under Write when a rule grants write there.
-// The signals are the same for every ruleset the restriction applies.
-// It panics on a network policy CheckNetwork refuses.
+// The contract holds only for a program `tenter run` starts with every layer enforced;
+// a process that restricts itself through this package gets no network namespace of its own.
+// It reads the rules alone, so a path a rule grants write lands in Write even where a start mounts it read-only.
+// It panics on a network policy the network check refuses.
 func ContractOf(rules []Rule, network NetworkPolicy, placeholders map[string]Placeholder) Contract {
 	return contract.ContractOf(rules, network, placeholders)
 }

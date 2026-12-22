@@ -54,7 +54,8 @@ type Contract struct {
 }
 
 // InsideContract lists each path a ruleset grants among Read, Execute and Write, by what the process may do with it.
-// A path it may write and execute lands in Write and in Execute, and one it may neither write nor execute in Read.
+// A path it may write and execute lands in Write and in Execute.
+// A path it may read, but neither write nor execute, lands in Read.
 // A path the process may make sockets in without write lands in Sockets as well, or alone when it allows none of those.
 // A path the process may make ioctl calls on as a device lands in Ioctl as well.
 // A directory the process may list and nothing more lands in List.
@@ -95,19 +96,8 @@ type OutsideContract struct {
 
 // ContractOf answers the contract of the Landlock rules rules, which keeps their order, under the network policy network.
 // placeholders are the grants file's declared placeholders, which a token file's path may open with.
-// A rule that grants write lands in Write and one that grants execute in Execute, a rule that grants both in each.
-// A rule that grants neither and reads a file lands in Read.
-// A directory rule that grants listing and none of those lands in List.
-// A rule that grants making sockets without write lands in Sockets as well.
-// A rule that grants device ioctl lands in Ioctl, and one that grants connecting in Connect.
-// The network reach follows network's access and local_tcp.
-// Under access proxy it names the ports a tunnel may reach and the hosts of the trusted routes.
-// It holds for a program `tenter run` starts with every layer enforced.
-// Without the namespaces layer the program runs on the host's network, and UDP to the host and the internet is open.
-// Under access proxy its TCP connects then reach the proxy's port on any address,
-// and a policy with local_tcp allow refuses such a start.
-// Inside, Connect, the TCP clauses of Network and Signals hold only while the landlock layer is enforced.
-// The signals are the same for every ruleset the restriction applies.
+// The contract holds for a program `tenter run` starts with every layer enforced.
+// It reads the rules alone, so a path a rule grants write lands in Write even where a start mounts it read-only.
 // It panics on a network policy the network check refuses.
 func ContractOf(rules []landlock.Rule, network grants.NetworkPolicy, placeholders map[string]grants.Placeholder) Contract {
 	contract := Contract{

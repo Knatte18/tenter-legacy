@@ -33,39 +33,7 @@ import (
 
 // The exit statuses of a failure of tenter's own, as coreutils env uses them.
 const (
-	// exitRefused is the status of a usage error and of a config directory that cannot be found or read.
-	// It is the status of a config directory not approved and of a layer dropped since its approval.
-	// So is that of a standing approval's change that cannot be logged or recorded,
-	// and that of a write or socket grant over a config directory approved as standing that no read-only mount keeps.
-	// So is that of a missing layer under required: true and of network.local_tcp: allow without the namespaces layer.
-	// So is that of a refused placeholder value and of grants that fail to load or resolve,
-	// and that of a refused namespace and a refused restriction.
-	// So is that of a grant on a process's /proc entry that the program's private /proc does not hold.
-	// So is that of a grant on one entry under /dev/pts, and of a grant reaching /dev/pts without namespaces.
-	// So is that of a private place that resolves to / or to no directory, and of a grant on a private place's own path.
-	// So is that of a grant with except at or beneath a private place, or that lists one among its children.
-	// So is that of a working directory in a private place beneath no bind.
-	// A failed mount or capability drop of the confined child takes it as well, a private place's mounts included.
-	// So does a start that a host replace of a read-only path ends, or a forbidden path that appears.
-	// So does a start whose end check renames a forbidden path aside, or cannot check or rename one.
-	// So does a refused git_check entry, and a git check that cannot record its trees before the program starts.
-	// So does a git check that renames a path aside once the start has ended, or cannot settle one.
-	// So does a git check whose watch finds a change during the start, or is refused at an inotify limit.
-	// So does one whose watch loses an event, or whose watcher stops during the start or fails to start.
-	// So does a git_check start that is nested, or whose cgroup tenter cannot find, create or start the child in.
-	// So does one with a grant on tenter's own cgroup or a write grant near a cgroup v2 mount.
-	// So does one whose cgroup still holds a process after its kill, or cannot be removed.
-	// So does one whose registration directory or file cannot be made, and one with a grant over the registration directory.
-	// The freeze verb takes it for each refusal.
-	// Such a refusal is a matching start orphaned or unsettled, or one whose registration lock stays held.
-	// It is also a hold refused for its timeout, a git lock file or a path the freeze check cannot settle.
-	// It is also a command cgroup it cannot make or start the command in, or a directory or repository it cannot read.
-	// It is also the status of every refusal of approve.
-	// approve refuses when it runs confined or cannot tell, and without a controlling terminal.
-	// It refuses a config directory that does not load and an answer other than yes, and a failed write is a refusal too.
-	// It is the status of every refusal of init as well.
-	// init refuses an unknown template, one that does not load, an existing grants file and a failed write.
-	// It is the status of every failure of events too: a usage error and an events file it cannot read.
+	// exitRefused is the status of a command tenter refused or ended; docs/running.md lists its causes.
 	exitRefused = 125
 	// exitCannotRun is the status of a program that exists but cannot be run.
 	exitCannotRun = 126
@@ -549,21 +517,11 @@ func checkStartLabel(label string) error {
 	return nil
 }
 
-// runTenter runs the program's command line command through the confinement steps.
-// The start's policy is the grants file of its config directory, with placeholderValues given to its placeholders.
+// runTenter runs the program's command line command confined by the grants file of the start's config directory.
+// That is the directory TENTER_CONFIG_DIR names, else the one of the working directory's start root.
+// It refuses a directory whose approval does not let the start run.
+// placeholderValues are the values given to the file's placeholders.
 // Each proxy event of the start carries label, and an empty label writes none.
-// The directory's files, and what the machine enforces now, must pass the directory's approval before they are parsed.
-// Files that differ from a standing approval pass.
-// Once the grants file has loaded and the start is prepared, the change is logged beside the approval store.
-// The approval then moves to the files, and the change is printed in one line.
-// A start refused before then does none of these.
-// Before that check it decides through steps whether the start is nested in another tenter start.
-// A nested start counts the namespaces and proc layers as provided by the outer start, and prints one line saying so.
-// It takes the layout layoutNested.
-// A start that mounts nothing prints one line naming the private places it does not make;
-// a nested start leaves private.tmp out of it, since it makes a directory for that place.
-// A layer the machine lacks refuses the start under required: true, and is otherwise printed in one line.
-// A missing `landlock` refuses a start with a git_check section, before anything of the start is prepared.
 // It reads the kernel's `dev.tty.legacy_tiocsti` setting from the file settingPath.
 // A value for a placeholder the grants file does not declare is a usage error, printed with useLine.
 // It answers the exit status tenter takes: the program's, or that of a failure of tenter's own, which it prints at at.
@@ -798,52 +756,14 @@ type preparedStart struct {
 }
 
 // prepareStart prepares the start that policy, the grants file of the config directory config, allows.
-// layout says how the start sets the program up.
-// It fills the grants file's placeholders from placeholderValues, else the start root.
-// It refuses a value for a placeholder the file does not declare, with an error matching tenter.ErrUndeclaredPlaceholder.
-// It expands the `~` of an env.set value opening with `~/` or `file://~/` with the home directory.
-// Under network.access proxy a start that is not nested first opens and creates the proxy's files and binds its listener.
-// A grant on one of them then resolves.
-// A nested start instead takes the outer start's proxy port from its own HTTPS_PROXY, http://127.0.0.1:<port>.
-// The policy it answers names that port.
-// It resolves the private places the policy sets, refusing one that resolves to / or to no directory,
-// and a home that resolves to the private /tmp's path.
-// It then resolves the grants and the read-only paths.
-// In their paths `~` stands for the home directory, and a placeholder for its value.
-// It refuses a grant on a private place's own path, and a grant with except at or beneath one or listing one.
-// With namespaces a forbidden path in a private place's tmpfs beneath no bind is dropped.
-// With namespaces the config directory is a read-only path too, whatever the grants say.
-// With or without them it refuses a grants file's own read-only path of the name that entry takes.
-// It likewise refuses a config directory whose path holds `${` or has a `*` in its last element.
-// It refuses one reached through a link in a directory a write or socket grant covers.
-// With namespaces it refuses one whose path no longer leads where its files were read.
-// It refuses a read-only path that matches no existing path under missing: refuse.
-// One missing under missing: forbid yields the element the start keeps from appearing.
-// It refuses one that passes through a link in a directory a write or socket grant covers.
-// It resolves the git_check entries, refusing one whose path does not exist or is no directory.
-// It refuses one whose path passes through a link in a directory a write grant covers.
-// With a git_check entry it finds tenter's own cgroup, below which the start makes its cgroup.
-// It then refuses a nested start.
-// It then refuses a grant with any access at or below that cgroup, or with write at, above or below a cgroup v2 mount.
-// It then makes the registration directory, refusing one that is not the user's with mode 0700.
-// It refuses a grant with any access at, above or below that directory.
-// It refuses a grant that lets the program write or remove the events file or the state file.
-// It refuses one that lets the program write or remove a file holding a token a trusted route accepts.
-// A read-only mount over the events file or a token file lifts those two refusals.
-// Without namespaces nothing can be mounted: it resolves none of the file's read-only paths, and none lifts a refusal.
-// It refuses one that covers a lock file or a credential file with any access.
-// A nested start creates none of those files, and checks only those that exist.
-// It refuses a write or socket grant that covers the approval store or lies inside it,
-// and every other grant that reaches the approval record.
-// It refuses one that covers a config directory approved as standing or lies inside one.
-// A read-only mount at or above that directory lifts this refusal; a start without namespaces mounts none.
-// It refuses a grant on one entry under /dev/pts other than /dev/pts/ptmx.
-// A start without namespaces that is not nested refuses a grant that reaches /dev/pts.
-// The rules let the program read the config directory and the approval store beside what the grants give.
-// It then reads each trusted route's credential, unless the start is nested.
+// It resolves the policy on this machine and refuses one that reaches what tenter protects.
+// placeholderValues are the values given to the grants file's placeholders, and layout says how the program is set up.
+// A value for a placeholder the file does not declare fails with an error matching tenter.ErrUndeclaredPlaceholder.
+// Under network.access proxy a start that is not nested opens the proxy's files and binds its unix listener.
 // The events file stays open until tenter exits,
 // and the files and the socket file stay on disk when a later step refuses the start.
-// A refusal after the read-only paths resolved answers them in the start beside its error.
+// A refusal after the read-only paths resolved answers them in the start beside its error,
+// so the caller can rename aside a forbidden path that has appeared.
 func prepareStart(
 	config configdir.Directory, policy tenter.Policy, placeholderValues map[string]string, layout startLayout,
 ) (preparedStart, error) {
